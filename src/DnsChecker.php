@@ -23,6 +23,12 @@ use Net_DNS2_RR_NS;
 final class DnsChecker
 {
     /**
+     * Obergrenze fuer Nameserver-Namen und -Adressen je Pruefung. Beides bestimmt
+     * die gepruefte Zone, also der Kunde; jeder autoritative NS antwortet gleich.
+     */
+    private const MAX_NAMESERVERS = 8;
+
+    /**
      * @param string[] $bootstrapNameservers Resolver, um die autoritativen NS
      *        zu finden. NS-Records aendern sich kaum, deren Caching ist unkritisch.
      */
@@ -129,6 +135,9 @@ final class DnsChecker
      * Ermittelt die autoritativen Nameserver einer Domain und loest deren
      * Hostnamen zu IP-Adressen auf. Net_DNS2 akzeptiert als Nameserver nur IPs.
      *
+     * Namen und Adressen stammen aus der Zone des Kunden: nur oeffentliche
+     * Adressen, hoechstens MAX_NAMESERVERS Namen und Adressen.
+     *
      * @return string[] IP-Adressen
      */
     private function authoritativeNameserverIps(string $domain): array
@@ -141,9 +150,15 @@ final class DnsChecker
         $resolver = $this->makeResolver($this->bootstrapNameservers);
         $ips = [];
 
-        foreach ($hostnames as $host) {
+        foreach (array_slice(array_unique($hostnames), 0, self::MAX_NAMESERVERS) as $host) {
+            if (count($ips) >= self::MAX_NAMESERVERS) {
+                break;
+            }
+
             if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-                $ips[] = $host;
+                if (PublicIp::check($host)) {
+                    $ips[$host] = $host;
+                }
                 continue;
             }
 
@@ -158,12 +173,15 @@ final class DnsChecker
                         continue;
                     }
 
-                    $ips[] = (string) $record->address;
+                    $ip = (string) $record->address;
+                    if (PublicIp::check($ip)) {
+                        $ips[$ip] = $ip;
+                    }
                 }
             }
         }
 
-        return array_values(array_unique($ips));
+        return array_slice(array_values($ips), 0, self::MAX_NAMESERVERS);
     }
 
     /**
