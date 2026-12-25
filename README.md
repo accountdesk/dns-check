@@ -42,12 +42,18 @@ $checker = new DnsChecker(
 ## Funktionsweise
 
 1. Ausgehend vom FQDN wird Label für Label aufwärts nach NS-Records gesucht (`my.domain.eu` → `domain.eu`), um die zuständige Zone und ihre autoritativen Nameserver zu finden.
-2. Deren Hostnamen werden zu IP-Adressen aufgelöst (Net_DNS2 akzeptiert als Nameserver nur IPs).
+2. Deren Hostnamen werden zu IP-Adressen aufgelöst (Net_DNS2 akzeptiert als Nameserver nur IPs). Die Namen stammen aus der geprüften Zone – verwendet werden deshalb nur öffentliche Adressen (keine privaten, Loopback-, Link-Local-Adressen usw.) und höchstens 8.
 3. Die CNAME-Abfrage geht direkt an diese autoritativen Nameserver – am Cache vorbei.
 
 Der Vergleich ist case-insensitiv und ignoriert einen abschließenden Punkt (FQDN-Notation).
 
 ## Entwicklung
+
+Tests (ohne Netz und ohne installierte Abhängigkeiten):
+
+```bash
+php tests/dns_checker_test.php
+```
 
 Linting und statische Analyse via [mago](https://mago.carthage.software):
 
